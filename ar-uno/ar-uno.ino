@@ -2,8 +2,8 @@
 // Phiên bản non-blocking sử dụng millis()
 #include <Servo.h>
 
-// --- KHAI BÁO CÁC CHÂN KẾT NỐI ---
-const int SMOKE_SENSOR_PIN = A0;   // Chân Analog A0 cho cảm biến khói
+// --- KHAI BAO CAC CHAN KET NOI ---
+const int SMOKE_SENSOR_PIN = 9;    // Chan Digital 9 cho cam bien khoi
 const int TEMP_SENSOR_PIN = 6;     // Chân Digital 6 cho cảm biến nhiệt độ (D0 cảm biến)
 const int RED_LED_PIN = 3;         // Chân Digital 3 cho đèn LED đỏ
 const int GREEN_LED_PIN = 4;       // Chân Digital 4 cho đèn LED xanh
@@ -12,10 +12,8 @@ const int SERVO_PIN = 2;           // Chân Digital 2 cho động cơ Servo
 const int PUMP_PIN = 7;            // Chân Digital 7 cho máy bơm mini
 const int ESP_NOTIFY_PIN = 8;      // Chân Digital 8 - gửi tín hiệu cháy đến ESP32
 
-// --- KHAI BÁO NGƯỠNG CẢNH BÁO ---
-// Bạn có thể điều chỉnh các giá trị này để phù hợp với môi trường thực tế
-const int SMOKE_THRESHOLD = 300;   // Ngưỡng phát hiện khói (giá trị analog từ 0-1023)
-// Cảm biến nhiệt độ digital: HIGH = phát hiện nhiệt độ cao
+// Cam bien khoi digital: HIGH = phat hien khoi
+// Cam bien nhiet do digital: HIGH = phat hien nhiet do cao
 
 // --- KHAI BÁO THỜI GIAN ---
 const unsigned long SENSOR_READ_INTERVAL_MS = 200;
@@ -33,9 +31,8 @@ unsigned long lastRedLedToggleTime = 0;
 
 bool isFireDetected = false;
 bool redLedState = false;
+bool smokeDetected = false;
 bool highTemperatureDetected = false;
-
-int smokeValue = 0;
 
 void setup() {
   // Bắt đầu giao tiếp Serial để theo dõi giá trị trên máy tính
@@ -43,6 +40,7 @@ void setup() {
   Serial.println(F("Khoi dong he thong canh bao chay"));
 
   // Khai báo các chân I/O
+  pinMode(SMOKE_SENSOR_PIN, INPUT);
   pinMode(TEMP_SENSOR_PIN, INPUT);
   pinMode(RED_LED_PIN, OUTPUT);
   pinMode(GREEN_LED_PIN, OUTPUT);
@@ -71,11 +69,13 @@ void loop() {
 }
 
 void readSensors() {
-  long smokeTotal = 0;
+  int smokeDetectedCount = 0;
   int highTemperatureCount = 0;
 
   for (int i = 0; i < SENSOR_SAMPLE_COUNT; i++) {
-    smokeTotal += analogRead(SMOKE_SENSOR_PIN);
+    if (digitalRead(SMOKE_SENSOR_PIN) == HIGH) {
+      smokeDetectedCount++;
+    }
 
     if (digitalRead(TEMP_SENSOR_PIN) == HIGH) {
       highTemperatureCount++;
@@ -84,12 +84,12 @@ void readSensors() {
     delayMicroseconds(100);
   }
 
-  smokeValue = smokeTotal / SENSOR_SAMPLE_COUNT;
+  smokeDetected = (smokeDetectedCount >= (SENSOR_SAMPLE_COUNT / 2 + 1));
   highTemperatureDetected = (highTemperatureCount >= (SENSOR_SAMPLE_COUNT / 2 + 1));
 }
 
 void updateFireState() {
-  bool fireCondition = (smokeValue > SMOKE_THRESHOLD || highTemperatureDetected);
+  bool fireCondition = (smokeDetected || highTemperatureDetected);
 
   Serial.print(F("DEBUG: fireCondition="));
   Serial.print(fireCondition ? F("TRUE") : F("FALSE"));
@@ -120,8 +120,8 @@ void handleAlertIndicators(unsigned long currentMillis) {
 }
 
 void printSensorValues() {
-  Serial.print(F("Gia tri khoi: "));
-  Serial.print(smokeValue);
+  Serial.print(F("Khoi (D9): "));
+  Serial.print(smokeDetected ? F("CO") : F("KHONG"));
   Serial.print(F(" | Nhiet do cao (D0): "));
   Serial.println(highTemperatureDetected ? F("CO") : F("KHONG"));
 }
